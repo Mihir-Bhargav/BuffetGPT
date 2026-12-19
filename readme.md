@@ -4,7 +4,6 @@ A character-level decoder-only Transformer built from scratch in PyTorch, follow
 
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-black?style=flat-square)
 
 
 A character-level decoder-only Transformer built from scratch in PyTorch, following the architecture from *"Attention Is All You Need"* (2017) and Andrej Karpathy's *"Let's build GPT"* walkthrough. Trained on ~3.9M characters of Warren Buffett's Berkshire Hathaway and partnership shareholder letters (1956 to 2025).
