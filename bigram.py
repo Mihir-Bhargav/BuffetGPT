@@ -6,9 +6,10 @@ batch_size = 32
 block_size = 8 
 max_iters = 10000 
 eval_interval = 300 
-learning_rate = 3e-4
+learning_rate = 1e-3
 eval_iters = 200 
 n_embd = 32 
+n_head = 4
 torch.manual_seed(42) 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -64,7 +65,41 @@ def estimate_loss():
     model.train()
     return out
 
-# super simple bigram model
+
+class Head(nn.Module): 
+    """ One head of self-attention """
+
+    def __init__(self, head_size): 
+        super().__init__()
+        self.key = nn.Linear(n_embd, head_size, bias=False)
+        self.query = nn.Linear(n_embd, head_size, bias=False)
+        self.value = nn.Linear(n_embd, head_size, bias=False) 
+        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size))) 
+
+    def forward(self, x): 
+        B, T, C = x.shape
+        k = self.key(x) 
+        q = self.query(x)
+        wei = q @ k.transpose(-2, -1) * k.shape[-1]**-0.5 # the core part of the equation 
+        wei = wei.masked_fill(self.tril[:T, :T] == 0, float('-inf'))
+        wei = F.softmax(wei, dim=-1) 
+        v = self.value(x) 
+        out = wei @ v
+        return out 
+
+class MultiHeadAttention(nn.Module):
+    """ multiple heads of self-attention in parallel """
+
+    def __init__(self, num_heads, head_size):
+        super().__init__()
+        self.heads = nn.ModuleList([Head(head_size) for _ in range(num_heads)])
+        self.proj = nn.Linear(num_heads * head_size, n_embd)
+
+    def forward(self, x):
+        out = torch.cat([h(x) for h in self.heads], dim=-1)
+        out = self.proj(out)
+        return out
+
 class BigramLanguageModel(nn.Module):
 
     def __init__(self, vocab_size):
@@ -72,6 +107,7 @@ class BigramLanguageModel(nn.Module):
         # each token directly reads off the logits for the next token from a lookup table
         self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
         self.position_embedding_table = nn.Embedding(block_size, n_embd)
+        self.sa_heads = MultiHeadAttention(n_head, n_embd // n_head)
         self.lm_head = nn.Linear(n_embd, vocab_size) 
 
     def forward(self, idx, targets=None):
@@ -81,6 +117,7 @@ class BigramLanguageModel(nn.Module):
         tok_embd = self.token_embedding_table(idx) 
         pos_embd = self.position_embedding_table(torch.arange(T, device=device)) 
         x = tok_embd + pos_embd
+        x = self.sa_heads(x)
         logits = self.lm_head(x) 
 
         if targets is None:
